@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Pixel Morph – Mobile Safe</title>
+
+<style>
+    body {
+        margin: 0;
+        overflow: hidden;
+        background: #111;
+        font-family: Arial, sans-serif;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        touch-action: none;
+    }
+
+    /* ---- UI PANEL ---- */
+    #ui {
+        position: fixed;
+        top: 10px;
+        left: 10px;
+        z-index: 9999;
+        padding: 14px;
+        background: rgba(0,0,0,0.55);
+        border-radius: 12px;
+        backdrop-filter: blur(6px);
+        width: 280px;
+        transition: all 0.4s ease;
+        opacity: 1;
+        transform: translateY(0);
+    }
+
+    #ui.minimized {
+        opacity: 0;
+        transform: translateY(-40px);
+        pointer-events: none;
+    }
+
+    label {
+        font-size: 16px;
+        margin-bottom: 6px;
+    }
+
+    input[type="file"],
+    input[type="range"],
+    button {
+        width: 100%;
+        margin-bottom: 12px;
+        font-size: 16px;
+    }
+
+    button {
+        padding: 12px;
+        background: #007bff;
+        border: none;
+        border-radius: 10px;
+        color: white;
+        font-weight: bold;
+        cursor: pointer;
+    }
+
+    /* ---- IMAGE PREVIEW ---- */
+    #preview {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        object-fit: contain;
+        z-index: 5;
+        display: none;
+        pointer-events: none;
+    }
+
+    canvas {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 1;
+        width: 100vw;
+        height: 100vh;
+    }
+</style>
+</head>
+<body>
+
+<!-- UI -->
+<div id="ui">
+    <label>Source Image:</label>
+    <input type="file" id="srcInput" accept="image/*">
+
+    <label>Target Image:</label>
+    <input type="file" id="targetInput" accept="image/*">
+
+    <label>Pixel Size</label>
+    <input type="range" id="pixelSize" min="2" max="20" value="6">
+
+    <label>Speed</label>
+    <input type="range" id="speed" min="1" max="100" value="20">
+
+    <button id="startBtn">START</button>
+    <button id="resetBtn">RESET</button>
+</div>
+
+<!-- Preview -->
+<img id="preview">
+
+<!-- WebGL canvas -->
+<canvas id="glcanvas"></canvas>
+
+<script>
+/* ------------------ Canvas resize (MOBILE SAFE) ------------------ */
+const canvas = document.getElementById("glcanvas");
+
+function resizeCanvas() {
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = window.innerWidth * dpr;
+    canvas.height = window.innerHeight * dpr;
+}
+resizeCanvas();
+window.addEventListener("resize", resizeCanvas);
+
+/* ------------------ WebGL fallback ------------------ */
+let gl = canvas.getContext("webgl2", {antialias: false});
+
+if (!gl) {
+    console.warn("WebGL2 not available, falling back to WebGL1");
+    gl = canvas.getContext("webgl", {antialias: false});
+    if (!gl) alert("Your device does not support WebGL.");
+}
+
+const preview = document.getElementById("preview");
+const ui = document.getElementById("ui");
+
+let srcPixels = [];
+let trgPixels = [];
+let pixelCount = 0;
+let animating = false;
+let progress = 0;
+let menuRestoreTimer = null;
+
+/* ------------------ Show source instantly ------------------ */
+srcInput.onchange = () => {
+    let file = srcInput.files[0];
+    if (!file) return;
+    preview.src = URL.createObjectURL(file);
+    preview.style.display = "block";
+};
+
+/* ------------------ Load image async ------------------ */
+function loadImage(file) {
+    return new Promise(res => {
+        let img = new Image();
+        img.onload = () => res(img);
+        img.src = URL.createObjectURL(file);
+    });
+}
+
+/* ------------------ Shader Code ------------------ */
+const vs = `
+attribute vec2 quadPos;
+attribute vec2 startPos;
+attribute vec2 targetPos;
+attribute vec4 color;
+
+uniform float progress;
+uniform float pixelSize;
+uniform vec2 screenSize;
+
+varying vec4 vColor;
+
+void main() {
+    vec2 pos = mix(startPos, targetPos, progress);
+
+    vec2 clip = pos / screenSize * 2.0 - 1.0;
+    clip.y = -clip.y;
+
+    vec2 finalPos = clip + quadPos * (pixelSize / min(screenSize.x, screenSize.y));
+    gl_Position = vec4(finalPos, 0.0, 1.0);
+
+    vColor = color;
+}
+`;
+
+const fs = `
+precision mediump float;
+varying vec4 vColor;
+void main() { gl_FragColor = vColor; }
+`;
+
+/* ------------------ Shader Compiler ------------------ */
+function compileShader(type, src) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS))
+        throw gl.getShaderInfoLog(s);
+    return s;
+}
+
+/* ------------------ Build Program ------------------ */
+const prog = gl.createProgram();
+gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, vs));
+gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, fs));
+gl.linkProgram(prog);
+
+/* ------------------ Quad Geometry ------------------ */
+const quad = new Float32Array([-1,-1, 1,-1, -1,1, 1,1]);
+const quadBuf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+gl.bufferData(gl.ARRAY_BUFFER, quad, gl.STATIC_DRAW);
+
+const quadLoc = gl.getAttribLocation(prog, "quadPos");
+gl.enableVertexAttribArray(quadLoc);
+gl.vertexAttribPointer(quadLoc, 2, gl.FLOAT, false, 0, 0);
+
+let startBuf = gl.createBuffer();
+let endBuf   = gl.createBuffer();
+let colorBuf = gl.createBuffer();
+
+/* ------------------ Extract pixels ------------------ */
+function extractPixels(img, step) {
+    const w = Math.floor(canvas.width / step);
+    const h = Math.floor(canvas.height / step);
+
+    const temp = document.createElement("canvas");
+    temp.width = w;
+    temp.height = h;
+
+    const ctx = temp.getContext("2d");
+    ctx.drawImage(img, 0, 0, w, h);
+
+    const data = ctx.getImageData(0,0,w,h).data;
+
+    let arr = [];
+    for (let y=0; y<h; y++) {
+        for (let x=0; x<w; x++) {
+            let i = (y*w + x)*4;
+            arr.push({
+                x: x * step,
+                y: y * step,
+                r: data[i]/255,
+                g: data[i+1]/255,
+                b: data[i+2]/255,
+                a: data[i+3]/255,
+                bVal: data[i] + data[i+1] + data[i+2]
+            });
+        }
+    }
+    return arr.sort((a,b)=>a.bVal - b.bVal);
+}
+
+/* ------------------ Prepare pixel data ------------------ */
+async function prepare() {
+    let f1 = srcInput.files[0];
+    let f2 = targetInput.files[0];
+    if (!f1 || !f2) {
+        alert("Please select both images.");
+        return false;
+    }
+
+    let srcImg = await loadImage(f1);
+    let trgImg = await loadImage(f2);
+
+    let step = +pixelSize.value;
+
+    srcPixels = extractPixels(srcImg, step);
+    trgPixels = extractPixels(trgImg, step);
+
+    pixelCount = srcPixels.length;
+
+    let start = new Float32Array(pixelCount*2);
+    let end   = new Float32Array(pixelCount*2);
+    let cols  = new Float32Array(pixelCount*4);
+
+    for (let i=0; i<pixelCount; i++) {
+        let s = srcPixels[i];
+        let t = trgPixels[i % trgPixels.length];
+
+        start[i*2] = s.x;
+        start[i*2+1] = s.y;
+
+        end[i*2] = t.x;
+        end[i*2+1] = t.y;
+
+        cols[i*4] = s.r;
+        cols[i*4+1] = s.g;
+        cols[i*4+2] = s.b;
+        cols[i*4+3] = s.a;
+    }
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, startBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, start, gl.STATIC_DRAW);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, endBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, end, gl.STATIC_DRAW);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, colorBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, cols, gl.STATIC_DRAW);
+
+    return true;
+}
+
+/* ------------------ Render Animation ------------------ */
+function animate() {
+    if (!animating) return;
+
+    gl.clearColor(0,0,0,1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+
+    preview.style.display = "none";
+
+    progress = Math.min(1, progress + speed.value/2000);
+
+    gl.useProgram(prog);
+
+    let pLoc = gl.getUniformLocation(prog,"progress");
+    let sLoc = gl.getUniformLocation(prog,"screenSize");
+    let pxLoc = gl.getUniformLocation(prog,"pixelSize");
+
+    gl.uniform1f(pLoc, progress);
+    gl.uniform1f(pxLoc, +pixelSize.value);
+    gl.uniform2f(sLoc, canvas.width, canvas.height);
+
+    // Attributes
+    function bindAttr(buf, name, size) {
+        let loc = gl.getAttribLocation(prog, name);
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+        gl.vertexAttribDivisor(loc, 1);
+    }
+
+    bindAttr(startBuf, "startPos", 2);
+    bindAttr(endBuf, "targetPos", 2);
+    bindAttr(colorBuf, "color", 4);
+
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, pixelCount);
+
+    if (progress >= 1 && !menuRestoreTimer) {
+        menuRestoreTimer = setTimeout(() => {
+            ui.classList.remove("minimized");
+            menuRestoreTimer = null;
+        }, 10000);
+    }
+
+    requestAnimationFrame(animate);
+}
+
+/* ------------------ Buttons ------------------ */
+startBtn.onclick = async () => {
+    let ok = await prepare();
+    if (!ok) return;
+
+    progress = 0;
+    animating = true;
+
+    ui.classList.add("minimized");
+    animate();
+};
+
+resetBtn.onclick = () => {
+    animating = false;
+    progress = 0;
+
+    preview.style.display = "block";
+    ui.classList.remove("minimized");
+
+    if (menuRestoreTimer) {
+        clearTimeout(menuRestoreTimer);
+        menuRestoreTimer = null;
+    }
+
+    gl.clear(gl.COLOR_BUFFER_BIT);
+};
+</script>
+
+</body>
+</html>
