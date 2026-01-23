@@ -83,6 +83,11 @@
         line-height: 1.4;
     }
 
+    .grid {
+        display: grid;
+        gap: 10px;
+    }
+
     label {
         font-size: 13px;
         margin-bottom: 6px;
@@ -101,6 +106,20 @@
         border-radius: 999px;
     }
 
+    .toggle {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        font-size: 12px;
+        color: var(--muted);
+    }
+
+    .toggle input {
+        width: auto;
+        accent-color: var(--accent);
+    }
+
     input[type="file"],
     input[type="range"],
     button,
@@ -108,6 +127,12 @@
         width: 100%;
         margin-bottom: 12px;
         font-size: 14px;
+    }
+
+    .button-row {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
     }
 
     .drop-zone {
@@ -150,12 +175,37 @@
         box-shadow: none;
     }
 
+    button.ghost {
+        background: transparent;
+        border: 1px solid var(--border);
+        color: var(--text);
+        box-shadow: none;
+    }
+
     .section {
         margin-bottom: 12px;
         padding: 12px;
         border-radius: 14px;
         background: rgba(6, 10, 24, 0.55);
         border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .progress-bar {
+        height: 8px;
+        width: 100%;
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 999px;
+        overflow: hidden;
+        margin-top: 8px;
+    }
+
+    .progress-bar span {
+        display: block;
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, #6b7bff, #8fb0ff);
+        box-shadow: var(--glow);
+        transition: width 0.2s ease;
     }
 
     .status {
@@ -219,6 +269,7 @@
         </div>
     </div>
 
+    <div class="section grid">
     <div class="section">
         <label>Source Image <span id="srcMeta" class="value-pill">Not set</span></label>
         <input type="file" id="srcInput" accept="image/*">
@@ -226,6 +277,7 @@
         <div id="srcName" class="file-meta"></div>
     </div>
 
+    <div class="section grid">
     <div class="section">
         <label>Target Image <span id="targetMeta" class="value-pill">Not set</span></label>
         <input type="file" id="targetInput" accept="image/*">
@@ -233,12 +285,38 @@
         <div id="targetName" class="file-meta"></div>
     </div>
 
+    <div class="section grid">
     <div class="section">
         <label>Pixel Size <span id="pixelValue" class="value-pill">6 px</span></label>
         <input type="range" id="pixelSize" min="2" max="20" value="6">
 
         <label>Speed <span id="speedValue" class="value-pill">20</span></label>
         <input type="range" id="speed" min="1" max="100" value="20">
+        <div class="toggle">
+            <span>Auto-hide UI during morph</span>
+            <input type="checkbox" id="autoHide" checked>
+        </div>
+        <div class="toggle">
+            <span>Show source preview overlay</span>
+            <input type="checkbox" id="showPreview" checked>
+        </div>
+    </div>
+
+    <div class="button-row">
+        <button id="startBtn">START</button>
+        <button id="pauseBtn" class="secondary">PAUSE</button>
+    </div>
+    <div class="button-row">
+        <button id="swapBtn" class="ghost">SWAP IMAGES</button>
+        <button id="randomBtn" class="ghost">RANDOMIZE</button>
+    </div>
+    <div class="button-row">
+        <button id="fullscreenBtn" class="secondary">FULLSCREEN</button>
+        <button id="resetBtn" class="secondary">RESET</button>
+    </div>
+    <div id="status" class="status">Ready. Add two images to begin.</div>
+    <div class="progress-bar"><span id="progressFill"></span></div>
+    <div class="status" id="hint">Shortcuts: Space = pause, R = reset, S = swap, F = fullscreen.</div>
     </div>
 
     <button id="startBtn">START</button>
@@ -282,11 +360,19 @@ const srcName = document.getElementById("srcName");
 const targetName = document.getElementById("targetName");
 const pixelValue = document.getElementById("pixelValue");
 const speedValue = document.getElementById("speedValue");
+const progressFill = document.getElementById("progressFill");
+const autoHideToggle = document.getElementById("autoHide");
+const showPreviewToggle = document.getElementById("showPreview");
+const pauseBtn = document.getElementById("pauseBtn");
+const swapBtn = document.getElementById("swapBtn");
+const randomBtn = document.getElementById("randomBtn");
+const fullscreenBtn = document.getElementById("fullscreenBtn");
 
 let srcPixels = [];
 let trgPixels = [];
 let pixelCount = 0;
 let animating = false;
+let paused = false;
 let progress = 0;
 let menuRestoreTimer = null;
 
@@ -302,6 +388,9 @@ function updateRangeLabels() {
 updateRangeLabels();
 pixelSize.addEventListener("input", updateRangeLabels);
 speed.addEventListener("input", updateRangeLabels);
+showPreviewToggle.addEventListener("change", () => {
+    preview.style.display = showPreviewToggle.checked ? "block" : "none";
+});
 
 function updateFileMeta(inputEl, metaEl, nameEl, label) {
     const file = inputEl.files[0];
@@ -332,6 +421,7 @@ function bindDropZone(zone, inputEl, metaEl, nameEl, label) {
             setStatus("Loaded image. Ready to start.");
             if (inputEl === srcInput) {
                 preview.src = URL.createObjectURL(file);
+                preview.style.display = showPreviewToggle.checked ? "block" : "none";
                 preview.style.display = "block";
             }
         }
@@ -351,6 +441,7 @@ srcInput.onchange = () => {
     let file = srcInput.files[0];
     if (!file) return;
     preview.src = URL.createObjectURL(file);
+    preview.style.display = showPreviewToggle.checked ? "block" : "none";
     preview.style.display = "block";
     updateFileMeta(srcInput, srcMeta, srcName, "Source");
     setStatus("Source locked in. Choose a target image.");
@@ -520,13 +611,22 @@ async function prepare() {
 /* ------------------ Render Animation ------------------ */
 function animate() {
     if (!animating) return;
+    if (paused) {
+        requestAnimationFrame(animate);
+        return;
+    }
 
     gl.clearColor(0,0,0,1);
     gl.clear(gl.COLOR_BUFFER_BIT);
 
-    preview.style.display = "none";
+    if (showPreviewToggle.checked) {
+        preview.style.display = progress < 0.02 ? "block" : "none";
+    } else {
+        preview.style.display = "none";
+    }
 
     progress = Math.min(1, progress + speed.value/2000);
+    progressFill.style.width = `${Math.round(progress * 100)}%`;
 
     gl.useProgram(prog);
 
@@ -555,6 +655,9 @@ function animate() {
 
     if (progress >= 1 && !menuRestoreTimer) {
         menuRestoreTimer = setTimeout(() => {
+            if (autoHideToggle.checked) {
+                ui.classList.remove("minimized");
+            }
             ui.classList.remove("minimized");
             setStatus("Done. You can reset or try new images.");
             menuRestoreTimer = null;
@@ -571,7 +674,12 @@ startBtn.onclick = async () => {
 
     progress = 0;
     animating = true;
+    paused = false;
+    pauseBtn.textContent = "PAUSE";
 
+    if (autoHideToggle.checked) {
+        ui.classList.add("minimized");
+    }
     ui.classList.add("minimized");
     setStatus("Morphing in progress…");
     animate();
@@ -580,8 +688,11 @@ startBtn.onclick = async () => {
 resetBtn.onclick = () => {
     animating = false;
     progress = 0;
+    paused = false;
+    pauseBtn.textContent = "PAUSE";
+    progressFill.style.width = "0%";
 
-    preview.style.display = "block";
+    preview.style.display = showPreviewToggle.checked ? "block" : "none";
     ui.classList.remove("minimized");
     setStatus("Reset complete. Load images to begin again.");
 
@@ -592,6 +703,71 @@ resetBtn.onclick = () => {
 
     gl.clear(gl.COLOR_BUFFER_BIT);
 };
+
+pauseBtn.onclick = () => {
+    if (!animating) return;
+    paused = !paused;
+    pauseBtn.textContent = paused ? "RESUME" : "PAUSE";
+    setStatus(paused ? "Paused. Press resume to continue." : "Morphing in progress…");
+};
+
+swapBtn.onclick = () => {
+    if (!srcInput.files[0] || !targetInput.files[0]) {
+        setStatus("Load both images before swapping.");
+        return;
+    }
+    const srcFile = srcInput.files[0];
+    const trgFile = targetInput.files[0];
+    const srcTransfer = new DataTransfer();
+    srcTransfer.items.add(trgFile);
+    srcInput.files = srcTransfer.files;
+    const trgTransfer = new DataTransfer();
+    trgTransfer.items.add(srcFile);
+    targetInput.files = trgTransfer.files;
+    updateFileMeta(srcInput, srcMeta, srcName, "Source");
+    updateFileMeta(targetInput, targetMeta, targetName, "Target");
+    preview.src = URL.createObjectURL(trgFile);
+    preview.style.display = showPreviewToggle.checked ? "block" : "none";
+    setStatus("Swapped images.");
+};
+
+randomBtn.onclick = () => {
+    pixelSize.value = Math.floor(Math.random() * 10) + 3;
+    speed.value = Math.floor(Math.random() * 90) + 10;
+    updateRangeLabels();
+    setStatus("Settings randomized. Press start to morph.");
+};
+
+fullscreenBtn.onclick = async () => {
+    if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+        fullscreenBtn.textContent = "EXIT FULLSCREEN";
+    } else {
+        await document.exitFullscreen();
+        fullscreenBtn.textContent = "FULLSCREEN";
+    }
+};
+
+document.addEventListener("fullscreenchange", () => {
+    fullscreenBtn.textContent = document.fullscreenElement ? "EXIT FULLSCREEN" : "FULLSCREEN";
+});
+
+document.addEventListener("keydown", (event) => {
+    if (event.target.matches("input, textarea")) return;
+    if (event.code === "Space") {
+        event.preventDefault();
+        pauseBtn.click();
+    }
+    if (event.key.toLowerCase() === "r") {
+        resetBtn.click();
+    }
+    if (event.key.toLowerCase() === "s") {
+        swapBtn.click();
+    }
+    if (event.key.toLowerCase() === "f") {
+        fullscreenBtn.click();
+    }
+});
 </script>
 
 </body>
