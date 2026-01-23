@@ -2,14 +2,28 @@
 <html>
 <head>
 <meta charset="UTF-8">
-<title>Pixel Morph – Mobile Safe</title>
+<title>Pixel Morph Studio</title>
 
 <style>
+    :root {
+        color-scheme: dark;
+        --bg: #0b0f1d;
+        --panel: rgba(12, 18, 40, 0.72);
+        --panel-strong: rgba(16, 24, 52, 0.92);
+        --border: rgba(255, 255, 255, 0.12);
+        --text: #e9eefb;
+        --muted: #93a4d5;
+        --accent: #6b7bff;
+        --accent-strong: #8fb0ff;
+        --glow: 0 0 22px rgba(107, 123, 255, 0.45);
+    }
+
     body {
         margin: 0;
         overflow: hidden;
-        background: #111;
-        font-family: Arial, sans-serif;
+        background: radial-gradient(circle at top, #1a2250 0%, #0b0f1d 45%, #070a16 100%);
+        font-family: "Inter", "Segoe UI", Arial, sans-serif;
+        color: var(--text);
         -webkit-user-select: none;
         -webkit-touch-callout: none;
         touch-action: none;
@@ -21,12 +35,14 @@
         top: 10px;
         left: 10px;
         z-index: 9999;
-        padding: 14px;
-        background: rgba(0,0,0,0.55);
-        border-radius: 12px;
-        backdrop-filter: blur(6px);
-        width: 280px;
-        transition: all 0.4s ease;
+        padding: 18px;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        backdrop-filter: blur(10px);
+        width: min(340px, calc(100vw - 20px));
+        transition: all 0.45s ease;
+        box-shadow: 0 14px 30px rgba(0,0,0,0.35);
         opacity: 1;
         transform: translateY(0);
     }
@@ -37,27 +53,172 @@
         pointer-events: none;
     }
 
+    .ui-header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 14px;
+    }
+
+    .badge {
+        font-size: 11px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        padding: 6px 10px;
+        border-radius: 999px;
+        background: rgba(107, 123, 255, 0.18);
+        border: 1px solid rgba(143, 176, 255, 0.45);
+        color: var(--accent-strong);
+    }
+
+    h1 {
+        font-size: 20px;
+        margin: 0;
+    }
+
+    p {
+        margin: 6px 0 0;
+        font-size: 13px;
+        color: var(--muted);
+        line-height: 1.4;
+    }
+
+    .grid {
+        display: grid;
+        gap: 10px;
+    }
+
     label {
-        font-size: 16px;
+        font-size: 13px;
         margin-bottom: 6px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        color: var(--muted);
+    }
+
+    .value-pill {
+        font-size: 12px;
+        color: var(--text);
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid var(--border);
+        padding: 2px 8px;
+        border-radius: 999px;
+    }
+
+    .toggle {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        font-size: 12px;
+        color: var(--muted);
+    }
+
+    .toggle input {
+        width: auto;
+        accent-color: var(--accent);
     }
 
     input[type="file"],
     input[type="range"],
-    button {
+    button,
+    .drop-zone {
         width: 100%;
         margin-bottom: 12px;
-        font-size: 16px;
+        font-size: 14px;
+    }
+
+    .button-row {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .drop-zone {
+        border: 1px dashed rgba(255, 255, 255, 0.2);
+        border-radius: 14px;
+        padding: 10px;
+        background: rgba(10, 15, 32, 0.6);
+        text-align: center;
+        color: var(--muted);
+        transition: border 0.2s ease, background 0.2s ease;
+    }
+
+    .drop-zone.active {
+        border-color: var(--accent);
+        background: rgba(107, 123, 255, 0.12);
+        color: var(--text);
     }
 
     button {
         padding: 12px;
-        background: #007bff;
+        background: linear-gradient(135deg, var(--accent), #4654ff);
         border: none;
         border-radius: 10px;
         color: white;
         font-weight: bold;
         cursor: pointer;
+        box-shadow: var(--glow);
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    button:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 8px 18px rgba(107, 123, 255, 0.5);
+    }
+
+    button.secondary {
+        background: var(--panel-strong);
+        border: 1px solid var(--border);
+        color: var(--text);
+        box-shadow: none;
+    }
+
+    button.ghost {
+        background: transparent;
+        border: 1px solid var(--border);
+        color: var(--text);
+        box-shadow: none;
+    }
+
+    .section {
+        margin-bottom: 12px;
+        padding: 12px;
+        border-radius: 14px;
+        background: rgba(6, 10, 24, 0.55);
+        border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .progress-bar {
+        height: 8px;
+        width: 100%;
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 999px;
+        overflow: hidden;
+        margin-top: 8px;
+    }
+
+    .progress-bar span {
+        display: block;
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, #6b7bff, #8fb0ff);
+        box-shadow: var(--glow);
+        transition: width 0.2s ease;
+    }
+
+    .status {
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: 4px;
+    }
+
+    .file-meta {
+        font-size: 12px;
+        color: var(--accent-strong);
+        margin-top: 6px;
+        word-break: break-word;
     }
 
     /* ---- IMAGE PREVIEW ---- */
@@ -81,26 +242,78 @@
         width: 100vw;
         height: 100vh;
     }
+
+    .glow {
+        position: fixed;
+        inset: -20%;
+        background: radial-gradient(circle at 20% 20%, rgba(107, 123, 255, 0.3), transparent 45%),
+                    radial-gradient(circle at 80% 10%, rgba(86, 255, 212, 0.2), transparent 40%),
+                    radial-gradient(circle at 50% 80%, rgba(255, 117, 178, 0.15), transparent 45%);
+        filter: blur(40px);
+        z-index: 0;
+        pointer-events: none;
+    }
 </style>
 </head>
 <body>
 
+<div class="glow"></div>
+
 <!-- UI -->
 <div id="ui">
-    <label>Source Image:</label>
-    <input type="file" id="srcInput" accept="image/*">
+    <div class="ui-header">
+        <div>
+            <div class="badge">Pixel Morph</div>
+            <h1>Pixel Morph Studio</h1>
+            <p>Blend two images into a kinetic pixel mosaic in real time.</p>
+        </div>
+    </div>
 
-    <label>Target Image:</label>
-    <input type="file" id="targetInput" accept="image/*">
+    <div class="section grid">
+        <label>Source Image <span id="srcMeta" class="value-pill">Not set</span></label>
+        <input type="file" id="srcInput" accept="image/*">
+        <div class="drop-zone" data-drop="src">Drop source image here</div>
+        <div id="srcName" class="file-meta"></div>
+    </div>
 
-    <label>Pixel Size</label>
-    <input type="range" id="pixelSize" min="2" max="20" value="6">
+    <div class="section grid">
+        <label>Target Image <span id="targetMeta" class="value-pill">Not set</span></label>
+        <input type="file" id="targetInput" accept="image/*">
+        <div class="drop-zone" data-drop="target">Drop target image here</div>
+        <div id="targetName" class="file-meta"></div>
+    </div>
 
-    <label>Speed</label>
-    <input type="range" id="speed" min="1" max="100" value="20">
+    <div class="section grid">
+        <label>Pixel Size <span id="pixelValue" class="value-pill">6 px</span></label>
+        <input type="range" id="pixelSize" min="2" max="20" value="6">
 
-    <button id="startBtn">START</button>
-    <button id="resetBtn">RESET</button>
+        <label>Speed <span id="speedValue" class="value-pill">20</span></label>
+        <input type="range" id="speed" min="1" max="100" value="20">
+        <div class="toggle">
+            <span>Auto-hide UI during morph</span>
+            <input type="checkbox" id="autoHide" checked>
+        </div>
+        <div class="toggle">
+            <span>Show source preview overlay</span>
+            <input type="checkbox" id="showPreview" checked>
+        </div>
+    </div>
+
+    <div class="button-row">
+        <button id="startBtn">START</button>
+        <button id="pauseBtn" class="secondary">PAUSE</button>
+    </div>
+    <div class="button-row">
+        <button id="swapBtn" class="ghost">SWAP IMAGES</button>
+        <button id="randomBtn" class="ghost">RANDOMIZE</button>
+    </div>
+    <div class="button-row">
+        <button id="fullscreenBtn" class="secondary">FULLSCREEN</button>
+        <button id="resetBtn" class="secondary">RESET</button>
+    </div>
+    <div id="status" class="status">Ready. Add two images to begin.</div>
+    <div class="progress-bar"><span id="progressFill"></span></div>
+    <div class="status" id="hint">Shortcuts: Space = pause, R = reset, S = swap, F = fullscreen.</div>
 </div>
 
 <!-- Preview -->
@@ -132,20 +345,101 @@ if (!gl) {
 
 const preview = document.getElementById("preview");
 const ui = document.getElementById("ui");
+const statusEl = document.getElementById("status");
+const srcMeta = document.getElementById("srcMeta");
+const targetMeta = document.getElementById("targetMeta");
+const srcName = document.getElementById("srcName");
+const targetName = document.getElementById("targetName");
+const pixelValue = document.getElementById("pixelValue");
+const speedValue = document.getElementById("speedValue");
+const progressFill = document.getElementById("progressFill");
+const autoHideToggle = document.getElementById("autoHide");
+const showPreviewToggle = document.getElementById("showPreview");
+const pauseBtn = document.getElementById("pauseBtn");
+const swapBtn = document.getElementById("swapBtn");
+const randomBtn = document.getElementById("randomBtn");
+const fullscreenBtn = document.getElementById("fullscreenBtn");
 
 let srcPixels = [];
 let trgPixels = [];
 let pixelCount = 0;
 let animating = false;
+let paused = false;
 let progress = 0;
 let menuRestoreTimer = null;
+
+function setStatus(message) {
+    statusEl.textContent = message;
+}
+
+function updateRangeLabels() {
+    pixelValue.textContent = `${pixelSize.value} px`;
+    speedValue.textContent = speed.value;
+}
+
+updateRangeLabels();
+pixelSize.addEventListener("input", updateRangeLabels);
+speed.addEventListener("input", updateRangeLabels);
+showPreviewToggle.addEventListener("change", () => {
+    preview.style.display = showPreviewToggle.checked ? "block" : "none";
+});
+
+function updateFileMeta(inputEl, metaEl, nameEl, label) {
+    const file = inputEl.files[0];
+    if (!file) {
+        metaEl.textContent = "Not set";
+        nameEl.textContent = "";
+        return;
+    }
+    metaEl.textContent = `${Math.round(file.size / 1024)} KB`;
+    nameEl.textContent = `${label}: ${file.name}`;
+}
+
+function bindDropZone(zone, inputEl, metaEl, nameEl, label) {
+    zone.addEventListener("dragover", (event) => {
+        event.preventDefault();
+        zone.classList.add("active");
+    });
+    zone.addEventListener("dragleave", () => zone.classList.remove("active"));
+    zone.addEventListener("drop", (event) => {
+        event.preventDefault();
+        zone.classList.remove("active");
+        const [file] = event.dataTransfer.files;
+        if (file) {
+            const transfer = new DataTransfer();
+            transfer.items.add(file);
+            inputEl.files = transfer.files;
+            updateFileMeta(inputEl, metaEl, nameEl, label);
+            setStatus("Loaded image. Ready to start.");
+            if (inputEl === srcInput) {
+                preview.src = URL.createObjectURL(file);
+                preview.style.display = showPreviewToggle.checked ? "block" : "none";
+            }
+        }
+    });
+}
+
+document.querySelectorAll(".drop-zone").forEach((zone) => {
+    if (zone.dataset.drop === "src") {
+        bindDropZone(zone, srcInput, srcMeta, srcName, "Source");
+    } else {
+        bindDropZone(zone, targetInput, targetMeta, targetName, "Target");
+    }
+});
 
 /* ------------------ Show source instantly ------------------ */
 srcInput.onchange = () => {
     let file = srcInput.files[0];
     if (!file) return;
     preview.src = URL.createObjectURL(file);
-    preview.style.display = "block";
+    preview.style.display = showPreviewToggle.checked ? "block" : "none";
+    updateFileMeta(srcInput, srcMeta, srcName, "Source");
+    setStatus("Source locked in. Choose a target image.");
+};
+
+targetInput.onchange = () => {
+    updateFileMeta(targetInput, targetMeta, targetName, "Target");
+    setStatus("Target ready. Press start to morph.");
 };
 
 /* ------------------ Load image async ------------------ */
@@ -257,6 +551,7 @@ async function prepare() {
     let f2 = targetInput.files[0];
     if (!f1 || !f2) {
         alert("Please select both images.");
+        setStatus("Missing images. Add both source and target files.");
         return false;
     }
 
@@ -299,19 +594,29 @@ async function prepare() {
     gl.bindBuffer(gl.ARRAY_BUFFER, colorBuf);
     gl.bufferData(gl.ARRAY_BUFFER, cols, gl.STATIC_DRAW);
 
+    setStatus("Morphing in progress…");
     return true;
 }
 
 /* ------------------ Render Animation ------------------ */
 function animate() {
     if (!animating) return;
+    if (paused) {
+        requestAnimationFrame(animate);
+        return;
+    }
 
     gl.clearColor(0,0,0,1);
     gl.clear(gl.COLOR_BUFFER_BIT);
 
-    preview.style.display = "none";
+    if (showPreviewToggle.checked) {
+        preview.style.display = progress < 0.02 ? "block" : "none";
+    } else {
+        preview.style.display = "none";
+    }
 
     progress = Math.min(1, progress + speed.value/2000);
+    progressFill.style.width = `${Math.round(progress * 100)}%`;
 
     gl.useProgram(prog);
 
@@ -340,7 +645,10 @@ function animate() {
 
     if (progress >= 1 && !menuRestoreTimer) {
         menuRestoreTimer = setTimeout(() => {
-            ui.classList.remove("minimized");
+            if (autoHideToggle.checked) {
+                ui.classList.remove("minimized");
+            }
+            setStatus("Done. You can reset or try new images.");
             menuRestoreTimer = null;
         }, 10000);
     }
@@ -355,17 +663,26 @@ startBtn.onclick = async () => {
 
     progress = 0;
     animating = true;
+    paused = false;
+    pauseBtn.textContent = "PAUSE";
 
-    ui.classList.add("minimized");
+    if (autoHideToggle.checked) {
+        ui.classList.add("minimized");
+    }
+    setStatus("Morphing in progress…");
     animate();
 };
 
 resetBtn.onclick = () => {
     animating = false;
     progress = 0;
+    paused = false;
+    pauseBtn.textContent = "PAUSE";
+    progressFill.style.width = "0%";
 
-    preview.style.display = "block";
+    preview.style.display = showPreviewToggle.checked ? "block" : "none";
     ui.classList.remove("minimized");
+    setStatus("Reset complete. Load images to begin again.");
 
     if (menuRestoreTimer) {
         clearTimeout(menuRestoreTimer);
@@ -374,6 +691,71 @@ resetBtn.onclick = () => {
 
     gl.clear(gl.COLOR_BUFFER_BIT);
 };
+
+pauseBtn.onclick = () => {
+    if (!animating) return;
+    paused = !paused;
+    pauseBtn.textContent = paused ? "RESUME" : "PAUSE";
+    setStatus(paused ? "Paused. Press resume to continue." : "Morphing in progress…");
+};
+
+swapBtn.onclick = () => {
+    if (!srcInput.files[0] || !targetInput.files[0]) {
+        setStatus("Load both images before swapping.");
+        return;
+    }
+    const srcFile = srcInput.files[0];
+    const trgFile = targetInput.files[0];
+    const srcTransfer = new DataTransfer();
+    srcTransfer.items.add(trgFile);
+    srcInput.files = srcTransfer.files;
+    const trgTransfer = new DataTransfer();
+    trgTransfer.items.add(srcFile);
+    targetInput.files = trgTransfer.files;
+    updateFileMeta(srcInput, srcMeta, srcName, "Source");
+    updateFileMeta(targetInput, targetMeta, targetName, "Target");
+    preview.src = URL.createObjectURL(trgFile);
+    preview.style.display = showPreviewToggle.checked ? "block" : "none";
+    setStatus("Swapped images.");
+};
+
+randomBtn.onclick = () => {
+    pixelSize.value = Math.floor(Math.random() * 10) + 3;
+    speed.value = Math.floor(Math.random() * 90) + 10;
+    updateRangeLabels();
+    setStatus("Settings randomized. Press start to morph.");
+};
+
+fullscreenBtn.onclick = async () => {
+    if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+        fullscreenBtn.textContent = "EXIT FULLSCREEN";
+    } else {
+        await document.exitFullscreen();
+        fullscreenBtn.textContent = "FULLSCREEN";
+    }
+};
+
+document.addEventListener("fullscreenchange", () => {
+    fullscreenBtn.textContent = document.fullscreenElement ? "EXIT FULLSCREEN" : "FULLSCREEN";
+});
+
+document.addEventListener("keydown", (event) => {
+    if (event.target.matches("input, textarea")) return;
+    if (event.code === "Space") {
+        event.preventDefault();
+        pauseBtn.click();
+    }
+    if (event.key.toLowerCase() === "r") {
+        resetBtn.click();
+    }
+    if (event.key.toLowerCase() === "s") {
+        swapBtn.click();
+    }
+    if (event.key.toLowerCase() === "f") {
+        fullscreenBtn.click();
+    }
+});
 </script>
 
 </body>
