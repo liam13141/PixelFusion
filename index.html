@@ -270,6 +270,7 @@
     </div>
 
     <div class="section grid">
+    <div class="section">
         <label>Source Image <span id="srcMeta" class="value-pill">Not set</span></label>
         <input type="file" id="srcInput" accept="image/*">
         <div class="drop-zone" data-drop="src">Drop source image here</div>
@@ -277,6 +278,7 @@
     </div>
 
     <div class="section grid">
+    <div class="section">
         <label>Target Image <span id="targetMeta" class="value-pill">Not set</span></label>
         <input type="file" id="targetInput" accept="image/*">
         <div class="drop-zone" data-drop="target">Drop target image here</div>
@@ -284,6 +286,7 @@
     </div>
 
     <div class="section grid">
+    <div class="section">
         <label>Pixel Size <span id="pixelValue" class="value-pill">6 px</span></label>
         <input type="range" id="pixelSize" min="2" max="20" value="6">
 
@@ -314,6 +317,11 @@
     <div id="status" class="status">Ready. Add two images to begin.</div>
     <div class="progress-bar"><span id="progressFill"></span></div>
     <div class="status" id="hint">Shortcuts: Space = pause, R = reset, S = swap, F = fullscreen.</div>
+    </div>
+
+    <button id="startBtn">START</button>
+    <button id="resetBtn" class="secondary">RESET</button>
+    <div id="status" class="status">Ready. Add two images to begin.</div>
 </div>
 
 <!-- Preview -->
@@ -414,6 +422,7 @@ function bindDropZone(zone, inputEl, metaEl, nameEl, label) {
             if (inputEl === srcInput) {
                 preview.src = URL.createObjectURL(file);
                 preview.style.display = showPreviewToggle.checked ? "block" : "none";
+                preview.style.display = "block";
             }
         }
     });
@@ -433,6 +442,7 @@ srcInput.onchange = () => {
     if (!file) return;
     preview.src = URL.createObjectURL(file);
     preview.style.display = showPreviewToggle.checked ? "block" : "none";
+    preview.style.display = "block";
     updateFileMeta(srcInput, srcMeta, srcName, "Source");
     setStatus("Source locked in. Choose a target image.");
 };
@@ -648,6 +658,7 @@ function animate() {
             if (autoHideToggle.checked) {
                 ui.classList.remove("minimized");
             }
+            ui.classList.remove("minimized");
             setStatus("Done. You can reset or try new images.");
             menuRestoreTimer = null;
         }, 10000);
@@ -669,6 +680,7 @@ startBtn.onclick = async () => {
     if (autoHideToggle.checked) {
         ui.classList.add("minimized");
     }
+    ui.classList.add("minimized");
     setStatus("Morphing in progress…");
     animate();
 };
